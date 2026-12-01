@@ -206,7 +206,6 @@ int playGame(Difficulty difficulty) {
         }
         clear();
 
-        // Hitung ukuran terminal & titik awal (offset) agar tampilan berada di tengah
         int termH, termW;
         getmaxyx(stdscr, termH, termW);
         int startX = (termW - w) / 2;
@@ -237,7 +236,6 @@ int playGame(Difficulty difficulty) {
     nodelay(stdscr, FALSE);
     clear();
 
-    // Pusatkan tampilan Game Over berdasarkan ukuran layar terminal
     int termH, termW;
     getmaxyx(stdscr, termH, termW);
     mvprintw(termH / 2 - 1, (termW - 10) / 2, "GAME OVER!");
