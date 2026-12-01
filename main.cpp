@@ -2,15 +2,22 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
-#include <fstream> // Tambahkan ini untuk menyimpan & membaca file
+#include <string>
+#include <fstream> 
 #include "menu.h"
+using namespace std;
 
 #define MAX_LEN 200
 #define HIGHSCORE_FILE "highscore.txt"
+#define LEBAR 40
+#define TINGGI 20
 
-// Membaca high score dari file saat game baru dijalankan
+char arenaMap[TINGGI][LEBAR];
+int kecepatanDelay = 130000;
+bool portalAktif = false;
+
 int loadHighScore() {
-    std::ifstream file(HIGHSCORE_FILE);
+    ifstream file(HIGHSCORE_FILE);
     int score = 0;
     if (file.is_open()) {
         file >> score;
@@ -19,18 +26,93 @@ int loadHighScore() {
     return score;
 }
 
-// Menyimpan high score baru ke file
 void saveHighScore(int score) {
-    std::ofstream file(HIGHSCORE_FILE);
+    ofstream file(HIGHSCORE_FILE);
     if (file.is_open()) {
         file << score;
         file.close();
     }
 }
 
+void muatPetaLevel(int lvl) {
+    string layout[TINGGI];
+
+    if (lvl == 1) {
+        kecepatanDelay = 130000;
+        portalAktif = false;
+        layout[0] = "#======================================#";
+        for (int i = 1; i < TINGGI - 1; i++) {
+            layout[i] = "|                                      |";
+        }
+        layout[19] = "#======================================#";
+    } else if (lvl == 2) {
+        kecepatanDelay = 100000;
+        portalAktif = false;
+        layout[0]  = "#======================================#";
+        layout[1]  = "|                                      |";
+        layout[2]  = "|                                      |";
+        layout[3]  = "|                                      |";
+        layout[4]  = "|                                      |";
+        layout[5]  = "|       ########################       |";
+        layout[6]  = "|                                      |";
+        layout[7]  = "|                                      |";
+        layout[8]  = "|                                      |";
+        layout[9]  = "|                                      |";
+        layout[10] = "|                                      |";
+        layout[11] = "|                                      |";
+        layout[12] = "|                                      |";
+        layout[13] = "|                                      |";
+        layout[14] = "|       ########################       |";
+        layout[15] = "|                                      |";
+        layout[16] = "|                                      |";
+        layout[17] = "|                                      |";
+        layout[18] = "|                                      |";
+        layout[19] = "#======================================#";
+    } else {
+        kecepatanDelay = 75000;
+        portalAktif = true;
+        layout[0]  = "#======================================#";
+        layout[1]  = "|                                      |";
+        layout[2]  = "|                                      |";
+        layout[3]  = "|                                      |";
+        layout[4]  = "|    ##########          ##########    |";
+        layout[5]  = "|    #                            #    |";
+        layout[6]  = "|    #                            #    |";
+        layout[7]  = "|    #                            #    |";
+        layout[8]  = "|                                      |";
+        layout[9]  = "|                                      |";
+        layout[10] = "|                                      |";
+        layout[11] = "|                                      |";
+        layout[12] = "|    #                            #    |";
+        layout[13] = "|    #                            #    |";
+        layout[14] = "|    #                            #    |";
+        layout[15] = "|    ##########          ##########    |";
+        layout[16] = "|                                      |";
+        layout[17] = "|                                      |";
+        layout[18] = "|                                      |";
+        layout[19] = "#======================================#";
+    }
+
+    for (int y = 0; y < TINGGI; y++) {
+        for (int x = 0; x < LEBAR; x++) {
+            arenaMap[y][x] = layout[y][x];
+        }
+    }
+
+    if (portalAktif) {
+        arenaMap[10][2] = 'P';
+        arenaMap[10][37] = 'P';
+    }
+}
+
 int playGame(Difficulty difficulty) {
-    int w = 40, h = 15;
-    int x = 20, y = 7;
+    int lvl = 1;
+    if (difficulty == Difficulty::Normal) lvl = 2;
+    else if (difficulty == Difficulty::Hard) lvl = 3;
+    muatPetaLevel(lvl);
+
+    int w = LEBAR, h = TINGGI;
+    int x = 20, y = 10;
 
     int ularX[MAX_LEN];
     int ularY[MAX_LEN];
@@ -43,15 +125,13 @@ int playGame(Difficulty difficulty) {
     bool gameOver = false;
     int tick = 0;
 
-    int delay = 100000;
-    if (difficulty == Difficulty::Easy) {
-        delay = 150000;
-    } else if (difficulty == Difficulty::Hard) {
-        delay = 60000;
-    }
+    int delay = kecepatanDelay;
 
-    int makanX = rand() % (w - 1) + 1;
-    int makanY = rand() % (h - 1) + 1;
+    int makanX, makanY;
+    do {
+        makanX = rand() % (w - 2) + 1;
+        makanY = rand() % (h - 2) + 1;
+    } while (arenaMap[makanY][makanX] != ' ');
 
     nodelay(stdscr, TRUE);
 
@@ -74,8 +154,14 @@ int playGame(Difficulty difficulty) {
             if (arah == 3) nextX--;
             if (arah == 4) nextX++;
 
-            if (nextX <= 0 || nextX >= w || nextY <= 0 || nextY >= h) {
+            if (nextX <= 0 || nextX >= w - 1 || nextY <= 0 || nextY >= h - 1 ||
+                arenaMap[nextY][nextX] == '#') {
                 gameOver = true;
+            }
+            // portal
+            if (!gameOver && portalAktif && arenaMap[nextY][nextX] == 'P') {
+                if (nextX == 2 && nextY == 10) nextX = 37;
+                else if (nextX == 37 && nextY == 10) nextX = 2;
             }
 
             if (!gameOver) {
@@ -105,9 +191,9 @@ int playGame(Difficulty difficulty) {
 
                 bool posisiValid;
                 do {
-                    makanX = rand() % (w - 1) + 1;
-                    makanY = rand() % (h - 1) + 1;
-                    posisiValid = true;
+                    makanX = rand() % (w - 2) + 1;
+                    makanY = rand() % (h - 2) + 1;
+                    posisiValid = (arenaMap[makanY][makanX] == ' ');
 
                     for (int i = 0; i < panjangUlar; i++) {
                         if (ularX[i] == makanX && ularY[i] == makanY) {
@@ -120,22 +206,28 @@ int playGame(Difficulty difficulty) {
         }
         clear();
 
-        for (int i = 0; i <= w; i++) {
-            mvprintw(0, i, "#");
-            mvprintw(h, i, "#");
-        }
-        for (int i = 0; i <= h; i++) {
-            mvprintw(i, 0, "#");
-            mvprintw(i, w, "#");
-        }
+        // Hitung ukuran terminal & titik awal (offset) agar tampilan berada di tengah
+        int termH, termW;
+        getmaxyx(stdscr, termH, termW);
+        int startX = (termW - w) / 2;
+        int startY = (termH - (h + 2)) / 2;
+        if (startX < 0) startX = 0;
+        if (startY < 0) startY = 0;
 
-        mvprintw(makanY, makanX, "*");
-        mvprintw(ularY[0], ularX[0], "O");
+        for (int row = 0; row < h; row++) {
+            for (int col = 0; col < w; col++) {
+                if (arenaMap[row][col] != ' ') {
+                    mvaddch(startY + row, startX + col, arenaMap[row][col]);
+                }
+            }
+        }
+        mvprintw(startY + makanY, startX + makanX, "X");
+        mvprintw(startY + ularY[0], startX + ularX[0], "O");
         for (int i = 1; i < panjangUlar; i++) {
-            mvprintw(ularY[i], ularX[i], "o");
+            mvprintw(startY + ularY[i], startX + ularX[i], "o");
         }
 
-        mvprintw(h + 1, 0, "Skor: %d  |  Level: %s  |  'Q' keluar", skor, difficultyName(difficulty));
+        mvprintw(startY + h + 1, startX, "Skor: %d  |  Level: %s  |  'Q' keluar", skor, difficultyName(difficulty));
         refresh();
 
         tick++;
@@ -144,9 +236,13 @@ int playGame(Difficulty difficulty) {
 
     nodelay(stdscr, FALSE);
     clear();
-    mvprintw(h / 2 - 1, (w / 2) - 5, "GAME OVER!");
-    mvprintw(h / 2,     (w / 2) - 7, "Skor Akhir: %d", skor);
-    mvprintw(h / 2 + 2, (w / 2) - 13, "Tekan tombol apa saja...");
+
+    // Pusatkan tampilan Game Over berdasarkan ukuran layar terminal
+    int termH, termW;
+    getmaxyx(stdscr, termH, termW);
+    mvprintw(termH / 2 - 1, (termW - 10) / 2, "GAME OVER!");
+    mvprintw(termH / 2,     (termW - 15) / 2, "Skor Akhir: %d", skor);
+    mvprintw(termH / 2 + 2, (termW - 24) / 2, "Tekan tombol apa saja...");
     refresh();
     getch();
 
@@ -161,7 +257,6 @@ int main() {
     curs_set(FALSE);
     srand(time(NULL));
 
-    // Ambil high score terakhir yang tersimpan di file
     int highScore = loadHighScore();
     bool running = true;
 
@@ -175,7 +270,7 @@ int main() {
                 int lastScore = playGame(level);
                 if (lastScore > highScore) {
                     highScore = lastScore;
-                    saveHighScore(highScore); // Simpan rekor baru ke file!
+                    saveHighScore(highScore);
                 }
             }
         } else if (action == MenuAction::HighScore) {
